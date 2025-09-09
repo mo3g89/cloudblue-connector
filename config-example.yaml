@@ -1,0 +1,67 @@
+api:
+  cloudblue:
+    url: "https://api.connect.cloud.im/public/v1"
+    # Main key for manage products, may be commented and set via cli tool for password encryption and security reasons
+    vendorKey: "ApiKey YOUR_API_KEY"
+    # Key for manage distributor usage acceptance, may be commented and set via cli tool for password encryption and security reasons
+    distributorKey: "ApiKey YOUR_API"
+  vhi:
+    url: "https://[KEYSTONE_URL]:5000/v3"
+    username: "vstorage-service-user"
+    # Password for vhi user, may be commented and set via cli tool for password encryption and security reasons
+    password: "PASSWORD"
+    domain: "Default"
+    project: "admin"
+    verify: false
+  onapp:
+    url: "https://onapp.com"
+    # OnApp admin user email
+    username: "admin@example.com"
+    # OnApp admin user token, may be commented and set via cli tool for password encryption and security reasons
+    token: "YOUR_TOKEN"
+appConfig:
+  daemon:
+    # Interval of connector processing fulfillments and usage
+    interval: 30
+    # Timeout of one cycle of connector processing fulfillments and usage
+    timeout: 3600
+  rootPathUsage: "/var/lib/cloudblue-connector/usage"
+  connectorDbPath: "/var/lib/cloudblue-connector/connector_db.sqlite3"
+  # Value in days. How long subscription will be stored after cancellation. Set 0 to disable data retention
+  dataRetentionPeriod: 0
+  # List of marketplaces, may be empty
+  marketplaces:
+    - "MP-0000"
+  # List of contracts, may be empty
+  contracts:
+    - "CRD-00000-00000-00000"
+
+  # List of products
+  products:
+    PRD-310-210-450:
+      approveTemplate: "TL-613-866-807"
+      name: "pVHI"
+      type: "vhi"
+      reportUsage: true
+      reportUnitsIn: "MB" # MB, GB
+      # Auto accept usage reports, works only if distributorKey is set
+      reportUsageAutoAccept: true
+      # Supported schemas: hourly, daily, monthly
+      reportPeriod: "daily"
+      uploadImages: true
+      paidImages:
+        CentOS-10: "accfe74c-4a15-4432-a54d-7f43b2c4d0a2"
+        img2: "UUID"
+        img3: "UUID"
+    PRD-000-000-002:
+      approveTemplate: "TL-989-070-904"
+      name: "VHS7-OnApp-Cloud"
+      type: "onapp"
+      bucketId: 1
+      userRoleId: 2
+      groupId: 17
+      reportUsage: true
+      # Auto accept usage reports, works only if distributorKey is set
+      reportUsageAutoAccept: false
+      # Supported schemas: hourly, daily, monthly
+      reportPeriod: "daily" # hourly, daily, monthly

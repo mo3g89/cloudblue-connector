@@ -1,0 +1,14 @@
+[Unit]
+Description=CloudBlue Connector Service
+After=network.target
+
+[Service]
+Type=simple
+User=root
+PIDFile=/var/run/connect_processor.pid
+ExecStart=/usr/bin/cloudblue-connector --config /etc/cloudblue-connector/config.yaml --logger-config /etc/cloudblue-connector/connector-logger.json
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

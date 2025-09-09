@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "disable_existing_loggers": false,
+
+  "formatters": {
+    "default": {
+      "format": "%(asctime)s [%(levelname)s] %(message)s"
+    }
+  },
+
+  "handlers": {
+    "connector_main_file": {
+      "class": "connect_processor.app.logger_config.CompressedTimedRotatingFileHandler",
+      "level": "DEBUG",
+      "formatter": "default",
+      "filename": "/var/log/cloudblue-connector/connector_main.log",
+      "when": "midnight",
+      "backupCount": 7
+    },
+    "connector_consumption_file": {
+      "class": "connect_processor.app.logger_config.CompressedTimedRotatingFileHandler",
+      "level": "DEBUG",
+      "formatter": "default",
+      "filename": "/var/log/cloudblue-connector/connector_consumption.log",
+      "when": "midnight",
+      "backupCount": 7
+    },
+    "connector_stdout": {
+      "class": "logging.StreamHandler",
+      "level": "INFO",
+      "formatter": "default",
+      "stream": "ext://sys.stdout"
+    }
+  },
+
+  "loggers": {
+    "Connector_main": {
+      "level": "INFO",
+      "handlers": ["connector_main_file", "connector_stdout"],
+      "propagate": false
+    },
+    "Connector_consumption": {
+      "level": "INFO",
+      "handlers": ["connector_consumption_file", "connector_stdout"],
+      "propagate": false
+    }
+  },
+
+  "root": {
+    "level": "DEBUG",
+    "handlers": []
+  }
+}

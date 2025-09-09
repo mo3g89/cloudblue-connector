@@ -1,0 +1,28 @@
+# Soft requirements with minimal version constraints
+# Based on code analysis of actual package usage
+
+# CloudBlue Connect API client - core functionality
+connect-openapi-client==34.0
+
+# OpenStack SDK and clients - for VHI infrastructure management
+python-openstackclient==7.0.0
+python-magnumclient==4.0.0
+python-octaviaclient==3.0.0
+gnocchiclient==7.0.0
+
+# Excel file operations
+openpyxl==3.0.0
+
+# CLI and output formatting
+tabulate==0.9.0
+
+# Cryptography for security
+cryptography==45.0.4
+
+# Daemon support
+python-daemon==3.0.0
+
+
+# Basic utilities
+ansicolors==1.1.8
+chardet==4.0.0

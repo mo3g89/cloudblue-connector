@@ -1,0 +1,143 @@
+#!/opt/vz-python39/bin/python3
+import argparse
+import daemon
+import logging
+import signal
+import sys
+import yaml
+from time import sleep
+import multiprocessing
+from daemon.pidfile import PIDLockFile
+from connect_processor.app.logger_config import LoggerConfigurator
+from connect_processor.app.api_client.backend_client import BackendClient
+from cnct import ConnectClient
+
+
+class TimeoutException(Exception):
+    """Custom exception raised when processing times out."""
+    pass
+
+
+def parse_arguments():
+    """Parse command line arguments."""
+    parser = argparse.ArgumentParser(description="Daemon for vhi_processor")
+    parser.add_argument("--config", required=True, help="Path to config file")
+    parser.add_argument("--logger-config", required=True, help="Path to logger config file")
+    return parser.parse_args()
+
+
+def load_config(config_path):
+    """Load YAML configuration from the given path."""
+    with open(config_path) as f:
+        return yaml.safe_load(f)
+
+
+def setup_logging(logger_config_path):
+    """Configure logging using the provided logger configuration."""
+    configurator = LoggerConfigurator(logger_config_path)
+    configurator.configure()
+    return logging.getLogger("Connector_main")
+
+
+def setup_clients(config):
+    """Setup backend and connector clients based on configuration."""
+    backend_client = BackendClient(config)
+    cb_config = config.get('api', {}).get('cloudblue', {})
+    connect_url = cb_config.get('url')
+    connect_vendor_key = cb_config.get('vendorKey')
+    if not connect_vendor_key:
+        connect_vendor_key = backend_client.db.passwords.get_password('cloudblue-vendor')
+    if not connect_url or not connect_vendor_key:
+        raise Exception("API URL and Key are required.")
+    connect_distributor_key = cb_config.get('distributorKey')
+    if not connect_distributor_key:
+        connect_distributor_key = backend_client.db.passwords.get_password('cloudblue-distributor')
+
+    connect_vendor_client = ConnectClient(api_key=connect_vendor_key, endpoint=connect_url)
+    connect_distributor_client = ConnectClient(api_key=connect_distributor_key, endpoint=connect_url)
+
+    return backend_client, connect_vendor_client, connect_distributor_client
+
+
+def run_processor(config, backend_client, connect_vendor_client, connect_distributor_client):
+    """Import and run the connector processor."""
+    from connect_processor.processor import run as connector_processor_run
+    connector_processor_run(
+        config=config,
+        backend_client=backend_client,
+        connect_vendor_client=connect_vendor_client,
+        connect_distributor_client=connect_distributor_client
+    )
+
+
+def handle_sigterm(signum, frame):
+    """Handle termination signals."""
+    logging.info("Daemon received termination signal. Exiting.")
+    sys.exit(0)
+
+
+def run_processor_subprocess(args):
+    """
+    Wrapper function to run the processor in a subprocess.
+    This allows the OS to reclaim resources when the process exits.
+    """
+    config, backend_client, connect_vendor_client, connect_distributor_client = args
+    run_processor(config, backend_client, connect_vendor_client, connect_distributor_client)
+
+
+def run_daemon_loop(config, backend_client, connect_vendor_client, connect_distributor_client, interval,
+                    timeout_duration, logger):
+    """Main loop to run the processor repeatedly in a subprocess."""
+    signal.signal(signal.SIGTERM, handle_sigterm)
+    signal.signal(signal.SIGINT, handle_sigterm)
+
+    while True:
+        logger.info("Starting connector_processor in subprocess with timeout %s seconds", timeout_duration)
+        process_args = (config, backend_client, connect_vendor_client, connect_distributor_client)
+        proc = multiprocessing.Process(target=run_processor_subprocess, args=(process_args,))
+        proc.start()
+        proc.join(timeout_duration)
+
+        if proc.is_alive():
+            logger.error("connector_processor() timed out, terminating process...")
+            proc.terminate()
+            proc.join()
+
+        sleep(interval)
+
+
+def main():
+    pid_file = '/var/run/connect_processor.pid'
+    pid_lock = PIDLockFile(pid_file)
+
+    # Create daemon context with the pidfile.
+    context = daemon.DaemonContext(
+        stdout=sys.stdout,
+        stderr=sys.stderr,
+        working_directory='/tmp',
+        umask=0o002,
+        pidfile=pid_lock
+    )
+
+    with context:
+        args = parse_arguments()
+        config = load_config(args.config)
+        interval = config.get('appConfig', {}).get('daemon', {}).get('interval', 30)
+        timeout_duration = config.get('appConfig', {}).get('daemon', {}).get('timeout', 30)
+
+        backend_client, connect_vendor_client, connect_distributor_client = setup_clients(config)
+        logger = setup_logging(args.logger_config)
+        logger.info("Daemon started with PID: %s", pid_lock.pid)
+        run_daemon_loop(
+            config=config,
+            backend_client=backend_client,
+            connect_vendor_client=connect_vendor_client,
+            connect_distributor_client=connect_distributor_client,
+            interval=interval,
+            timeout_duration=timeout_duration,
+            logger=logger
+        )
+
+
+if __name__ == '__main__':
+    main()

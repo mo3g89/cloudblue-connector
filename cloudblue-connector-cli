@@ -1,0 +1,7 @@
+#!/opt/vz-python39/bin/python3
+
+from connect_processor.cli import Cli
+
+if __name__ == "__main__":
+    cli = Cli()
+    cli.run()
